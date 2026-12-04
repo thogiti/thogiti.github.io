@@ -4,5 +4,9 @@
 <link rel="stylesheet" href="{{ '/assets/css/breakwater-media.css' | relative_url }}">
 <script src="{{ '/assets/js/breakwater-media.js' | relative_url }}" defer></script>
 {% endif %}
+{% if page.interactive_embed %}
+<link rel="stylesheet" href="{{ '/assets/css/interactive-embed.css' | relative_url }}">
+<script src="{{ '/assets/js/interactive-embed.js' | relative_url }}" defer></script>
+{% endif %}
 
 <!-- end custom head snippets -->

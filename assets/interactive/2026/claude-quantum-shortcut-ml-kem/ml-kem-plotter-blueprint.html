@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plotter Blueprint — Why Claude’s Quantum Shortcut Misses ML-KEM</title>
+  <!-- Tailwind CSS for studio chrome layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Crisp technical typography: Inter + JetBrains Mono + Newsreader (italic thesis) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@1,6..72,500;1,6..72,600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       PLOTTER TOKEN THEMES (3 Architectural Drafting Palettes)
+       ===================================================================== */
+    :root,
+    [data-theme="paper"] {
+      --bg: #FAF9F6;
+      --surface: #F3F1EB;
+      --surface-hover: #EAE6DC;
+      --border: #D6D3CB;
+      --ink: #18181B;
+      --muted: #52525B;
+      --guide: #A1A1AA;
+      --accent: #1D4ED8;
+      --accent-soft: rgba(29, 78, 216, 0.12);
+      --warn: #C2410C;
+      --warn-soft: rgba(194, 65, 12, 0.12);
+      --page-bg: #EFEDE7;
+      --shadow: 0 18px 48px -16px rgba(24, 24, 27, 0.14), 0 2px 8px rgba(24, 24, 27, 0.06);
+    }
+
+    [data-theme="blueprint"] {
+      --bg: #0C192C;
+      --surface: #11223A;
+      --surface-hover: #182F50;
+      --border: #233B5E;
+      --ink: #E2E8F0;
+      --muted: #94A3B8;
+      --guide: #334155;
+      --accent: #38BDF8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --warn: #FB923C;
+      --warn-soft: rgba(251, 146, 60, 0.14);
+      --page-bg: #07101E;
+      --shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0F1115;
+      --surface: #161920;
+      --surface-hover: #1F232D;
+      --border: #2B303C;
+      --ink: #F4F4F5;
+      --muted: #A1A1AA;
+      --guide: #3F3F46;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --warn: #F97316;
+      --warn-soft: rgba(249, 115, 22, 0.14);
+      --page-bg: #090A0D;
+      --shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--page-bg);
+      color: var(--ink);
+      transition: background-color 220ms ease, color 220ms ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Studio Toolbar Styling */
+    .studio-panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      transition: background-color 220ms ease, border-color 220ms ease;
+    }
+
+    .studio-btn {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      transition: all 150ms ease;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .studio-btn:hover {
+      background-color: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .studio-btn.active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .studio-btn.warn-active {
+      background-color: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .studio-btn-primary {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+      font-weight: 600;
+    }
+
+    .studio-btn-primary:hover {
+      opacity: 0.9;
+      background-color: var(--ink);
+      color: var(--bg);
+    }
+
+    /* Blueprint Sheet Container */
+    .blueprint-stage {
+      background-color: var(--bg);
+      box-shadow: var(--shadow);
+      transition: background-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    /* Custom Precision Range Scrubber */
+    input[type="range"].plotter-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].plotter-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 1px var(--accent);
+      cursor: grab;
+    }
+
+    input[type="range"].plotter-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 1px var(--accent);
+      cursor: grab;
+    }
+
+    /* Interactive SVG Cursors */
+    .kem-clickable {
+      cursor: pointer;
+    }
+
+    .compass-interactive {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Subtle pulse for live motion indicator */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+
+    /* Shared SVG text & color tokens (used by both desktop & mobile SVG plates) */
+    .t-mono {
+      font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .t-sans {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .t-thesis {
+      font-family: "Newsreader", Georgia, serif;
+      font-style: italic;
+    }
+    .c-ink { fill: var(--ink); }
+    .c-muted { fill: var(--muted); }
+    .c-accent { fill: var(--accent); }
+    .c-warn { fill: var(--warn); }
+
+    /* =====================================================================
+       RESPONSIVE VIEW MODES (Auto < 820px, Desktop Plate, Mobile 390px Preview)
+       ===================================================================== */
+    #mobile-view {
+      display: none;
+    }
+    #desktop-view {
+      display: block;
+    }
+
+    @media (max-width: 820px) {
+      body[data-view="auto"] #desktop-view,
+      body[data-view="auto"] #desktop-toolbar {
+        display: none !important;
+      }
+      body[data-view="auto"] #mobile-view {
+        display: flex !important;
+        max-width: 540px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+    }
+
+    body[data-view="mobile"] #desktop-view {
+      display: none !important;
+    }
+    body[data-view="mobile"] #mobile-view {
+      display: flex !important;
+      max-width: 390px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    body[data-view="desktop"] #mobile-view {
+      display: none !important;
+    }
+    body[data-view="desktop"] #desktop-view,
+    body[data-view="desktop"] #desktop-toolbar {
+      display: block !important;
+    }
+
+    /* =====================================================================
+       EMBEDDED IFRAME MODE (activated when hosted inside blog post)
+       ===================================================================== */
+    body[data-embed="true"] {
+      min-height: 0 !important;
+      padding: 12px !important;
+    }
+    body[data-embed="true"] #desktop-toolbar {
+      margin-bottom: 12px;
+    }
+    body[data-embed="true"] .blueprint-stage {
+      box-shadow: 0 2px 12px -4px rgba(24, 24, 27, 0.12), 0 0 0 1px var(--border);
+    }
+    body[data-embed="true"] #mobile-view {
+      padding-bottom: 4px;
+    }
+  </style>
+</head>
+
+<body data-theme="paper" data-view="auto" class="min-h-screen flex flex-col items-center px-3 py-4 sm:px-6 sm:py-6">
+
+  <!-- =======================================================================
+       OUTSIDE-FRAME MINIMALIST PLOTTER CONTROL BAR (DESKTOP / FULL WORKBENCH)
+       ======================================================================= -->
+  <header id="desktop-toolbar" class="w-full max-w-[1220px] mb-4">
+    <div class="studio-panel rounded-xl px-3.5 py-3 flex flex-col gap-3">
+
+      <!-- Top Row: Motion Study · ML-KEM Level · View Switcher · Theme · Export -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+
+        <!-- Left: Opt-in Residue Sweep + Independent ML-KEM Level Selector -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-motion" type="button"
+            class="studio-btn rounded-lg px-3 py-1.5 inline-flex items-center gap-2"
+            title="Toggle opt-in residue x sweep (keeps ML-KEM parameter set fixed)">
+            <span id="motion-dot" class="w-2 h-2 rounded-full" style="background: currentColor; opacity: 0.4;"></span>
+            <span id="motion-label">PLAY RESIDUE SWEEP</span>
+          </button>
+
+          <div class="h-5 w-px mx-0.5 hidden sm:block" style="background: var(--border);"></div>
+
+          <div class="inline-flex items-center gap-1" role="group" aria-label="Select ML-KEM Parameter Set">
+            <span class="mono text-[10px] uppercase tracking-wider mr-1" style="color: var(--muted);">ML-KEM:</span>
+            <button type="button" data-kem="512" class="kem-btn studio-btn rounded-md px-2.5 py-1.5">512 (k=2)</button>
+            <button type="button" data-kem="768" class="kem-btn studio-btn active rounded-md px-2.5 py-1.5">768 (k=3)</button>
+            <button type="button" data-kem="1024" class="kem-btn studio-btn rounded-md px-2.5 py-1.5">1024 (k=4)</button>
+          </div>
+        </div>
+
+        <!-- Right: View Preview Switcher · Theme Switcher · Export Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1" role="group" aria-label="Layout Preview Mode">
+            <span class="mono text-[10px] uppercase tracking-wider mr-1" style="color: var(--muted);">VIEW:</span>
+            <button type="button" data-view-btn="auto" class="view-btn studio-btn active rounded-md px-2 py-1.5">Auto</button>
+            <button type="button" data-view-btn="desktop" class="view-btn studio-btn rounded-md px-2 py-1.5">Desktop Plate</button>
+            <button type="button" data-view-btn="mobile" class="view-btn studio-btn rounded-md px-2 py-1.5">Mobile 390px</button>
+          </div>
+
+          <div class="h-5 w-px mx-0.5 hidden md:block" style="background: var(--border);"></div>
+
+          <div class="inline-flex items-center gap-1" role="group" aria-label="Plotter Theme">
+            <span class="mono text-[10px] uppercase tracking-wider mr-1" style="color: var(--muted);">THEME:</span>
+            <button type="button" data-theme-btn="paper" class="theme-btn studio-btn active rounded-md px-2.5 py-1.5">Paper Ink</button>
+            <button type="button" data-theme-btn="blueprint" class="theme-btn studio-btn rounded-md px-2.5 py-1.5">Blueprint</button>
+            <button type="button" data-theme-btn="dark" class="theme-btn studio-btn rounded-md px-2.5 py-1.5">Dark Ink</button>
+          </div>
+
+          <div class="h-5 w-px mx-0.5 hidden md:block" style="background: var(--border);"></div>
+
+          <div class="inline-flex items-center gap-1.5">
+            <button id="btn-export-svg" type="button" class="studio-btn rounded-md px-2.5 py-1.5">
+              ↓ Editable SVG
+            </button>
+            <button id="btn-export-png" type="button" class="studio-btn studio-btn-primary rounded-md px-2.5 py-1.5">
+              ↓ PNG (2x)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Interactive FIPS 203 Eq. 4.7 Decoding Compass Scrubber & Presets -->
+      <div class="pt-2.5 border-t flex flex-wrap items-center justify-between gap-3" style="border-color: var(--border);">
+        <div class="flex items-center gap-2.5 flex-1 min-w-[240px]">
+          <label for="compass-slider" class="mono text-[10px] uppercase tracking-wider shrink-0" style="color: var(--muted);">
+            RESIDUE x (mod 3329):
+          </label>
+          <input id="compass-slider" type="range" min="0" max="3328" value="1712" class="plotter-slider flex-1 min-w-[120px]" />
+          <span id="slider-val" class="mono text-xs font-semibold w-12 text-right" style="color: var(--ink);">1712</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Decoding Test Presets">
+          <button type="button" data-preset="1712" class="preset-btn studio-btn active rounded-md px-2 py-1">1,712 (+47 → 1)</button>
+          <button type="button" data-preset="2496" class="preset-btn studio-btn rounded-md px-2 py-1">2,496 (max 1)</button>
+          <button type="button" data-preset="2497" class="preset-btn studio-btn rounded-md px-2 py-1">2,497 (+832 → 0!)</button>
+          <button type="button" data-preset="833" class="preset-btn studio-btn rounded-md px-2 py-1">833 (min 1)</button>
+          <button type="button" data-preset="0" class="preset-btn studio-btn rounded-md px-2 py-1">0 (exact 0)</button>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       DESKTOP MASTER BLUEPRINT DRAFTING SHEET (1200 x 780 SEMANTIC VECTOR SVG)
+       ======================================================================= -->
+  <main id="desktop-view" class="w-full max-w-[1220px]">
+    <div class="blueprint-stage rounded-xl p-1.5 sm:p-2.5 overflow-hidden">
+      <svg id="plotter-svg"
+           viewBox="0 0 1200 780"
+           width="100%"
+           style="display: block; height: auto;"
+           xmlns="http://www.w3.org/2000/svg"
+           role="img"
+           aria-label="Technical blueprint illustration: ML-KEM vs. Quasi-Polynomial Quantum Scaling">
+        <!-- Self-contained drafting styles baked into SVG so standalone export matches preview -->
+        <style>
+          .l-primary { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+          .l-secondary { stroke: var(--ink); stroke-width: 1; fill: none; opacity: 0.78; }
+          .l-guide { stroke: var(--guide); stroke-width: 0.7; fill: none; opacity: 0.65; }
+          .l-guide-dash { stroke: var(--guide); stroke-width: 0.75; stroke-dasharray: 3.5 3.5; fill: none; opacity: 0.7; }
+          .l-guide-dot { stroke: var(--guide); stroke-width: 0.75; stroke-dasharray: 1.5 3; fill: none; opacity: 0.6; }
+          .l-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+          .l-accent-thin { stroke: var(--accent); stroke-width: 0.95; fill: none; }
+          .l-accent-dash { stroke: var(--accent); stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+          .l-warn { stroke: var(--warn); stroke-width: 1.4; fill: none; }
+          .l-warn-thin { stroke: var(--warn); stroke-width: 0.95; fill: none; }
+          .t-mono { font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+          .t-sans { font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }
+          .t-thesis { font-family: "Newsreader", Georgia, serif; font-style: italic; }
+          .c-ink { fill: var(--ink); }
+          .c-muted { fill: var(--muted); }
+          .c-accent { fill: var(--accent); }
+          .c-warn { fill: var(--warn); }
+        </style>
+
+        <defs>
+          <!-- 45-degree architectural hatching for focal accent fills -->
+          <pattern id="hatch-accent" width="6.5" height="6.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6.5" stroke="var(--accent)" stroke-width="0.95" opacity="0.34" />
+          </pattern>
+
+          <!-- Lighter hatching for Theorem C horizontal scaling corridor -->
+          <pattern id="hatch-corridor" width="7.5" height="7.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="7.5" stroke="var(--accent)" stroke-width="0.8" opacity="0.18" />
+          </pattern>
+
+          <pattern id="hatch-warn" width="6.5" height="6.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <line x1="0" y1="0" x2="0" y2="6.5" stroke="var(--warn)" stroke-width="0.9" opacity="0.38" />
+          </pattern>
+
+          <!-- Faint architectural dot grid for sheet background -->
+          <pattern id="sheet-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="0.75" cy="0.75" r="0.6" fill="var(--guide)" opacity="0.26" />
+          </pattern>
+
+          <!-- Arrowhead markers (ink, accent, warn) -->
+          <marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 1 1.8 L 8.8 5 L 1 8.2 L 2.7 5 Z" fill="var(--ink)" />
+          </marker>
+
+          <marker id="arrow-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 1 1.6 L 9 5 L 1 8.4 L 2.8 5 Z" fill="var(--accent)" />
+          </marker>
+
+          <marker id="arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 1 1.8 L 8.8 5 L 1 8.2 L 2.7 5 Z" fill="var(--warn)" />
+          </marker>
+
+          <marker id="tick-ink" viewBox="0 0 6 10" refX="3" refY="5" markerWidth="6" markerHeight="10" orient="auto">
+            <line x1="3" y1="1" x2="3" y2="9" stroke="var(--ink)" stroke-width="1.2" />
+          </marker>
+        </defs>
+
+        <!-- ===============================================================
+             LAYER 1: SHEET BACKGROUND, BORDER FRAME & REGISTRATION MARKS
+             =============================================================== -->
+        <g id="layer-grid-frame">
+          <!-- Drafting paper base -->
+          <rect x="0" y="0" width="1200" height="780" fill="var(--bg)" />
+          <!-- Faint background registration grid inside sheet margin -->
+          <rect x="20" y="84" width="1160" height="636" fill="url(#sheet-grid)" />
+
+          <!-- Outer architectural double border -->
+          <rect x="16" y="16" width="1168" height="748" class="l-primary" />
+          <rect x="20" y="20" width="1160" height="740" class="l-guide" />
+
+          <!-- Header bar divider (y = 84) & spec column divider (x = 852) -->
+          <line x1="16" y1="84" x2="1184" y2="84" class="l-primary" />
+          <line x1="852" y1="16" x2="852" y2="84" class="l-secondary" />
+
+          <!-- Plate structural dividers -->
+          <line x1="735" y1="96" x2="735" y2="444" class="l-guide-dash" />
+          <line x1="20" y1="452" x2="1180" y2="452" class="l-secondary" opacity="0.55" />
+
+          <!-- Footer title block top rule (y = 720) & divider (x = 735) -->
+          <line x1="16" y1="720" x2="1184" y2="720" class="l-primary" />
+          <line x1="735" y1="720" x2="735" y2="764" class="l-secondary" />
+
+          <!-- Corner registration crosshairs (+) -->
+          <g stroke="var(--ink)" stroke-width="0.9" opacity="0.6">
+            <!-- Top-left -->
+            <line x1="8" y1="16" x2="24" y2="16" /><line x1="16" y1="8" x2="16" y2="24" />
+            <!-- Top-right -->
+            <line x1="1176" y1="16" x2="1192" y2="16" /><line x1="1184" y1="8" x2="1184" y2="24" />
+            <!-- Bottom-left -->
+            <line x1="8" y1="764" x2="24" y2="764" /><line x1="16" y1="756" x2="16" y2="772" />
+            <!-- Bottom-right -->
+            <line x1="1176" y1="764" x2="1192" y2="764" /><line x1="1184" y1="756" x2="1184" y2="772" />
+            <!-- Mid-plate junction crosshair -->
+            <line x1="729" y1="452" x2="741" y2="452" /><line x1="735" y1="446" x2="735" y2="458" />
+          </g>
+        </g>
+
+        <!-- ===============================================================
+             LAYER 2: CONSTRUCTION GUIDES & WITNESS AXES
+             =============================================================== -->
+        <g id="layer-construction">
+          <!-- Plate A bounding corner ticks (40..720, 100..440) -->
+          <path d="M 40 108 L 40 100 L 48 100 M 712 100 L 720 100 L 720 108 M 40 432 L 40 440 L 48 440 M 712 440 L 720 440 L 720 432" class="l-guide" />
+          <!-- Plate B bounding corner ticks (750..1160, 100..440) -->
+          <path d="M 750 108 L 750 100 L 758 100 M 1152 100 L 1160 100 L 1160 108 M 750 432 L 750 440 L 758 440 M 1152 440 L 1160 440 L 1160 432" class="l-guide" />
+          <!-- Plate C bounding corner ticks (40..1160, 465..705) -->
+          <path d="M 40 473 L 40 465 L 48 465 M 1152 465 L 1160 465 L 1160 473 M 40 697 L 40 705 L 48 705 M 1152 705 L 1160 705 L 1160 697" class="l-guide" />
+
+          <!-- Plate A horizontal rank construction lines (y = 202, 272, 336) -->
+          <line x1="200" y1="202" x2="704" y2="202" class="l-guide-dot" />
+          <line x1="200" y1="272" x2="704" y2="272" class="l-guide-dot" />
+          <line x1="200" y1="336" x2="704" y2="336" class="l-guide-dot" />
+
+          <!-- Plate A vertical degree construction guides (512, 1024, 2048, inf) -->
+          <line x1="364" y1="170" x2="364" y2="398" class="l-guide-dot" />
+          <line x1="464" y1="170" x2="464" y2="398" class="l-guide-dot" />
+          <line x1="564" y1="170" x2="564" y2="398" class="l-guide-dot" />
+          <line x1="684" y1="170" x2="684" y2="398" class="l-guide-dot" />
+
+          <!-- Plate B compass orthogonal construction crosshairs through (955, 250) -->
+          <line x1="846" y1="250" x2="1064" y2="250" class="l-guide-dash" />
+          <line x1="955" y1="154" x2="955" y2="346" class="l-guide-dash" />
+          <circle cx="955" cy="250" r="102" class="l-guide-dot" />
+        </g>
+
+        <!-- ===============================================================
+             LAYER 3: PLATE A — TWO ORTHOGONAL SCALING AXES (n vs. k)
+             =============================================================== -->
+        <g id="layer-plate-a">
+          <!-- Plate A Header -->
+          <text x="44" y="114" class="t-mono c-ink" font-size="10.2" font-weight="700" letter-spacing="1">01 · TWO ORTHOGONAL SCALING AXES (DEGREE n vs. RANK k)</text>
+          <line x1="40" y1="122" x2="720" y2="122" class="l-guide" />
+
+          <!-- Left-side NIST Scaling Callout & Vertical Dimension Caliper -->
+          <text x="46" y="142" class="t-mono c-ink" font-size="8.6" font-weight="700" letter-spacing="0.6">NIST SCALING: RAISE k</text>
+          <text x="46" y="154" class="t-mono c-muted" font-size="8" letter-spacing="0.4">(n LOCKED AT 256)</text>
+
+          <!-- Rotated Y-axis label -->
+          <text x="52" y="274" transform="rotate(-90 52 274)" text-anchor="middle" class="t-mono c-muted" font-size="8.6" font-weight="600" letter-spacing="1.1">MODULE RANK k</text>
+
+          <!-- Vertical double-headed dimension arrow for NIST scaling -->
+          <line x1="68" y1="346" x2="68" y2="180" class="l-secondary" marker-start="url(#arrow-ink)" marker-end="url(#arrow-ink)" />
+          <line x1="63" y1="176" x2="73" y2="176" class="l-secondary" />
+          <line x1="63" y1="350" x2="73" y2="350" class="l-secondary" />
+
+          <!-- Primary Coordinate Axes -->
+          <!-- Y-axis -->
+          <line x1="200" y1="158" x2="200" y2="398" class="l-primary" marker-start="url(#arrow-ink)" />
+          <!-- X-axis -->
+          <line x1="200" y1="398" x2="706" y2="398" class="l-primary" marker-end="url(#arrow-ink)" />
+
+          <!-- Y-axis ticks -->
+          <line x1="195" y1="202" x2="205" y2="202" class="l-secondary" />
+          <line x1="195" y1="272" x2="205" y2="272" class="l-secondary" />
+          <line x1="195" y1="336" x2="205" y2="336" class="l-secondary" />
+
+          <!-- Pinned Vertical Witness Line at n = 256 -->
+          <g id="pin-n256">
+            <line x1="252" y1="148" x2="252" y2="404" class="l-accent-dash" stroke-width="1.35" />
+            <!-- Top caliper bracket over n = 256 column -->
+            <path d="M 218 160 L 218 152 L 286 152 L 286 160" class="l-accent-thin" />
+            <line x1="252" y1="146" x2="252" y2="152" class="l-accent-thin" />
+            <!-- Registration crosshairs (+) at top and axis base -->
+            <g stroke="var(--accent)" stroke-width="1.1">
+              <line x1="247" y1="398" x2="257" y2="398" />
+              <line x1="252" y1="393" x2="252" y2="403" />
+            </g>
+            <text x="252" y="141" text-anchor="middle" class="t-mono c-accent" font-size="8.6" font-weight="700" letter-spacing="0.5">n = 256 (FIXED IN FIPS 203)</text>
+          </g>
+
+          <!-- Dynamic Horizontal Theorem C Corridor (moves smoothly to active k row) -->
+          <g id="theorem-c-corridor" transform="translate(0, 0)">
+            <!-- Translucent diagonal-hatched band -->
+            <rect id="corridor-band" x="292" y="256" width="398" height="32" fill="url(#hatch-corridor)" stroke="none" />
+            <!-- Upper and lower dashed rails -->
+            <line id="corridor-top" x1="292" y1="256" x2="690" y2="256" class="l-accent-dash" opacity="0.6" />
+            <line id="corridor-bot" x1="292" y1="288" x2="690" y2="288" class="l-accent-dash" opacity="0.6" />
+            <!-- Center trajectory arrow -->
+            <line id="corridor-axis" x1="292" y1="272" x2="694" y2="272" class="l-accent" stroke-dasharray="6 4" marker-end="url(#arrow-accent)" />
+
+            <!-- Right-angle drafting symbol (∟ 90°) at vertical NIST × horizontal Theorem C intersection -->
+            <g id="ortho-symbol" transform="translate(292, 272)">
+              <path d="M 0 -13 L 13 -13 L 13 0" class="l-accent" stroke-width="1.3" />
+              <circle cx="6.5" cy="-6.5" r="1.4" class="c-accent" />
+              <text x="17" y="-8" class="t-mono c-accent" font-size="8.2" font-weight="700">90°</text>
+            </g>
+
+            <!-- Ghosted widening polynomial blocks along growing n (k fixed, n grows ->) -->
+            <g id="corridor-ghosts" opacity="0.78">
+              <!-- Populated dynamically by JS to match active k stack count -->
+            </g>
+          </g>
+
+          <!-- Theorem C Speedup Spec Banner (fixed cleanly in open top-right band y=130..168) -->
+          <g id="theorem-c-banner">
+            <rect x="356" y="130" width="348" height="38" fill="var(--bg)" class="l-accent-thin" />
+            <rect x="356" y="130" width="5" height="38" fill="url(#hatch-accent)" stroke="var(--accent)" stroke-width="0.8" />
+            <text x="369" y="144" class="t-mono c-accent" font-size="8.5" font-weight="700" letter-spacing="0.45">THEOREM C SPEEDUP: HOLD k FIXED, GROW n → ∞</text>
+            <text x="369" y="159" class="t-mono c-ink" font-size="8.8">
+              Quantum runtime: n<tspan dy="-3.5" font-size="6.8">poly(k)·log n</tspan><tspan dy="3.5"> = 2</tspan><tspan dy="-3.5" font-size="6.8">O((log n)²)</tspan><tspan dy="3.5" class="c-muted" font-size="7.6">  (quasi-poly)</tspan>
+            </text>
+            <!-- Leader line down to active corridor (y2 updated dynamically by JS) -->
+            <line id="banner-leader" x1="530" y1="168" x2="530" y2="254" class="l-accent-dash" stroke-width="0.9" opacity="0.7" />
+            <circle id="banner-leader-dot" cx="530" cy="254" r="2.2" class="c-accent" />
+          </g>
+
+          <!-- Three Interactive Stacked Polynomial Modules at n = 256 -->
+
+          <!-- ML-KEM-1024 (k = 4, centered at y = 202) -->
+          <g id="kem-group-1024" class="kem-clickable" data-kem-svg="1024">
+            <!-- Invisible generous hit target -->
+            <rect x="78" y="172" width="214" height="58" fill="transparent" />
+            <!-- Left specs -->
+            <text x="190" y="196" text-anchor="end" class="t-mono c-ink kem-title" font-size="9.5" font-weight="700">ML-KEM-1024 <tspan class="c-muted" font-weight="500">(k=4)</tspan></text>
+            <text x="190" y="209" text-anchor="end" class="t-mono c-muted" font-size="7.8">256 × 4 · ek 1,568 B · c 1,568 B</text>
+            <!-- Selection corner brackets (shown when active) -->
+            <path class="kem-brackets l-accent" d="M 213 182 L 213 173 L 222 173 M 282 173 L 291 173 L 291 182 M 213 222 L 213 231 L 222 231 M 282 231 L 291 231 L 291 222" opacity="0" />
+            <!-- 4 stacked polynomial frames (height 10 each, gap 3 -> 49px tall, y=177.5..226.5) -->
+            <g class="kem-stack">
+              <rect x="219" y="177.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <rect x="219" y="190.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <rect x="219" y="203.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <rect x="219" y="216.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <!-- Internal polynomial slot divider ticks -->
+              <path d="M 235.5 177.5 v 10 M 252 177.5 v 10 M 268.5 177.5 v 10 M 235.5 190.5 v 10 M 252 190.5 v 10 M 268.5 190.5 v 10 M 235.5 203.5 v 10 M 252 203.5 v 10 M 268.5 203.5 v 10 M 235.5 216.5 v 10 M 252 216.5 v 10 M 268.5 216.5 v 10" class="l-guide" />
+            </g>
+          </g>
+
+          <!-- ML-KEM-768 (k = 3, centered at y = 272 — DEFAULT ACTIVE) -->
+          <g id="kem-group-768" class="kem-clickable" data-kem-svg="768">
+            <rect x="78" y="246" width="214" height="52" fill="transparent" />
+            <text x="190" y="266" text-anchor="end" class="t-mono c-accent kem-title" font-size="9.5" font-weight="700">ML-KEM-768 <tspan class="c-accent" font-weight="600">(k=3)</tspan></text>
+            <text x="190" y="279" text-anchor="end" class="t-mono c-muted" font-size="7.8">256 × 3 · ek 1,184 B · c 1,088 B</text>
+            <path class="kem-brackets l-accent" d="M 213 257 L 213 248 L 222 248 M 282 248 L 291 248 L 291 257 M 213 287 L 213 296 L 222 296 M 282 296 L 291 296 L 291 287" opacity="1" />
+            <!-- 3 stacked polynomial frames (y=253.5..290.5) -->
+            <g class="kem-stack">
+              <rect x="219" y="253.5" width="66" height="10" fill="url(#hatch-accent)" class="kem-block l-accent" />
+              <rect x="219" y="266.5" width="66" height="10" fill="url(#hatch-accent)" class="kem-block l-accent" />
+              <rect x="219" y="279.5" width="66" height="10" fill="url(#hatch-accent)" class="kem-block l-accent" />
+              <path d="M 235.5 253.5 v 10 M 252 253.5 v 10 M 268.5 253.5 v 10 M 235.5 266.5 v 10 M 252 266.5 v 10 M 268.5 266.5 v 10 M 235.5 279.5 v 10 M 252 279.5 v 10 M 268.5 279.5 v 10" class="l-accent-thin" opacity="0.45" />
+            </g>
+          </g>
+
+          <!-- ML-KEM-512 (k = 2, centered at y = 336) -->
+          <g id="kem-group-512" class="kem-clickable" data-kem-svg="512">
+            <rect x="78" y="316" width="214" height="40" fill="transparent" />
+            <text x="190" y="331" text-anchor="end" class="t-mono c-ink kem-title" font-size="9.5" font-weight="700">ML-KEM-512 <tspan class="c-muted" font-weight="500">(k=2)</tspan></text>
+            <text x="190" y="344" text-anchor="end" class="t-mono c-muted" font-size="7.8">256 × 2 · ek 800 B · c 768 B</text>
+            <path class="kem-brackets l-accent" d="M 213 328 L 213 319 L 222 319 M 282 319 L 291 319 L 291 328 M 213 344 L 213 353 L 222 353 M 282 353 L 291 353 L 291 344" opacity="0" />
+            <!-- 2 stacked polynomial frames (y=324.5..347.5) -->
+            <g class="kem-stack">
+              <rect x="219" y="324.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <rect x="219" y="337.5" width="66" height="10" fill="none" class="kem-block l-secondary" />
+              <path d="M 235.5 324.5 v 10 M 252 324.5 v 10 M 268.5 324.5 v 10 M 235.5 337.5 v 10 M 252 337.5 v 10 M 268.5 337.5 v 10" class="l-guide" />
+            </g>
+          </g>
+
+          <!-- Subtle Hatched "Galactic Wall" Callout anchored to n = 256 (y=360..386) -->
+          <g id="galactic-wall-callout">
+            <line x1="252" y1="373" x2="322" y2="373" class="l-warn-thin" stroke-dasharray="3 2" />
+            <circle cx="252" cy="373" r="2.5" class="c-warn" />
+            <rect x="322" y="361" width="382" height="24" fill="var(--bg)" class="l-warn-thin" />
+            <rect x="322" y="361" width="12" height="24" fill="url(#hatch-warn)" stroke="var(--warn)" stroke-width="0.8" />
+            <text x="342" y="376.5" class="t-mono c-warn" font-size="8.3" font-weight="700">GALACTIC WALL AT n=256:</text>
+            <text x="470" y="376.5" class="t-mono c-ink" font-size="8.3">
+              ML-KEM-512 intermediate lattice dim &gt; 2<tspan dy="-3" font-size="6.5">10,400</tspan><tspan dy="3"></tspan>
+            </text>
+          </g>
+
+          <!-- X-axis Degree Ticks & Labels -->
+          <g class="t-mono" font-size="9">
+            <line x1="252" y1="394" x2="252" y2="402" class="l-accent" />
+            <text x="252" y="414" text-anchor="middle" class="c-accent" font-weight="700">256</text>
+
+            <line x1="364" y1="395" x2="364" y2="401" class="l-secondary" />
+            <text x="364" y="414" text-anchor="middle" class="c-muted">512</text>
+
+            <line x1="464" y1="395" x2="464" y2="401" class="l-secondary" />
+            <text x="464" y="414" text-anchor="middle" class="c-muted">1024</text>
+
+            <line x1="564" y1="395" x2="564" y2="401" class="l-secondary" />
+            <text x="564" y="414" text-anchor="middle" class="c-muted">2048</text>
+
+            <text x="626" y="414" text-anchor="middle" class="c-muted" letter-spacing="2">···</text>
+
+            <line x1="684" y1="395" x2="684" y2="401" class="l-accent-thin" />
+            <text x="684" y="414" text-anchor="middle" class="c-accent" font-weight="700">→ ∞</text>
+          </g>
+
+          <!-- X-axis Title -->
+          <text x="460" y="432" text-anchor="middle" class="t-mono c-muted" font-size="8.6" font-weight="600" letter-spacing="1.1">POLYNOMIAL DEGREE n  (POWERS OF TWO · Xⁿ + 1)</text>
+        </g>
+
+        <!-- ===============================================================
+             LAYER 4: PLATE B — MODULAR DECODING COMPASS (mod 3329)
+             =============================================================== -->
+        <g id="layer-plate-b">
+          <!-- Plate B Header -->
+          <text x="754" y="114" class="t-mono c-ink" font-size="10.2" font-weight="700" letter-spacing="1">02 · MODULAR DECODING COMPASS (mod 3329)</text>
+          <line x1="750" y1="122" x2="1160" y2="122" class="l-guide" />
+
+          <!-- Explicit Invariance Strip + Cancellation Formula -->
+          <text x="955" y="135" text-anchor="middle" class="t-mono c-accent" font-size="7.3" font-weight="600">All three ML-KEM sets share q = 3329 &amp; exact 1-bit decoder: [833, 2496] → 1</text>
+          <text x="955" y="147" text-anchor="middle" class="t-mono c-muted" font-size="7.4">v − sᵀu = μ + (eᵀy + e₂ − sᵀe₁)  ·  FIPS 203 Eq. 4.7</text>
+
+          <!-- Upper Zone Caption -->
+          <text x="955" y="160" text-anchor="middle" class="t-mono c-ink" font-size="8.6" font-weight="700">0 <tspan class="c-muted" font-weight="500" font-size="7.5">(BIT 0)</tspan></text>
+
+          <!-- Interactive Circular Instrument centered at (955, 250), R_outer = 80, R_inner = 55 -->
+          <g id="compass-dial" class="compass-interactive">
+            <!-- Lower half annulus [833 .. 2496] shaded with diagonal focal accent hatching -->
+            <path id="dec1-annulus"
+                  d="M 1035 250.12
+                     A 80 80 0 0 1 875 250.12
+                     L 900 250.08
+                     A 55 55 0 0 0 1010 250.08 Z"
+                  fill="url(#hatch-accent)"
+                  stroke="var(--accent)"
+                  stroke-width="1.2" />
+
+            <!-- Outer & inner precision compass rings -->
+            <circle cx="955" cy="250" r="80" class="l-primary" />
+            <circle cx="955" cy="250" r="55" class="l-secondary" opacity="0.85" />
+            <circle cx="955" cy="250" r="28" class="l-guide-dash" />
+
+            <!-- Calibrated radial degree/residue ticks (generated by JS into this group) -->
+            <g id="compass-ticks"></g>
+
+            <!-- Strict boundary hairline at 2496/2497 (9 o'clock) -->
+            <line x1="868" y1="250" x2="903" y2="250" class="l-warn" stroke-width="1.6" />
+            <circle cx="875" cy="249.8" r="2.8" class="c-warn" />
+
+            <!-- Right boundary tick at 833 (3 o'clock) -->
+            <line x1="1007" y1="250" x2="1042" y2="250" class="l-accent" stroke-width="1.4" />
+
+            <!-- Cardinal anchor dots at 0 (top) and 1665 (bottom) -->
+            <circle cx="955" cy="170" r="3" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5" />
+            <circle cx="955" cy="330" r="3.2" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6" />
+
+            <!-- Center Hub Crosshair & Modulus Badge -->
+            <line x1="948" y1="250" x2="962" y2="250" class="l-secondary" opacity="0.6" />
+            <line x1="955" y1="243" x2="955" y2="257" class="l-secondary" opacity="0.6" />
+            <text x="955" y="237" text-anchor="middle" class="t-mono c-muted" font-size="7.1" letter-spacing="0.4">FIPS 203</text>
+            <text x="955" y="267" text-anchor="middle" class="t-mono c-muted" font-size="7.1">Eq. 4.7</text>
+
+            <!-- Offset Arc showing displacement from nearest center (updated dynamically) -->
+            <path id="compass-offset-arc" d="" fill="none" stroke="var(--accent)" stroke-width="2.2" opacity="0.85" />
+
+            <!-- Dynamic Radial Pointer Needle (rotated around 955, 250) -->
+            <g id="compass-needle-group" transform="rotate(185.13 955 250)">
+              <!-- Counterweight tail -->
+              <line x1="955" y1="250" x2="955" y2="265" id="needle-tail" stroke="var(--accent)" stroke-width="1.4" />
+              <!-- Primary pointer shaft pointing toward 12 o'clock before rotation -->
+              <line x1="955" y1="250" x2="955" y2="166" id="needle-shaft" stroke="var(--accent)" stroke-width="2" />
+              <!-- Pointer tip diamond -->
+              <polygon id="needle-tip" points="955,161 959,169 955,173 951,169" fill="var(--accent)" />
+              <!-- Center pivot pin -->
+              <circle cx="955" cy="250" r="4" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" id="needle-pivot" />
+            </g>
+
+            <!-- Transparent click/drag capture circle -->
+            <circle cx="955" cy="250" r="90" fill="transparent" />
+          </g>
+
+          <!-- Cardinal Labels around Compass -->
+          <!-- Right (3 o'clock): 833 -->
+          <text x="1048" y="247" class="t-mono c-accent" font-size="9.5" font-weight="700">833</text>
+          <text x="1048" y="259" class="t-mono c-muted" font-size="7.5">DEC = 1 START</text>
+
+          <!-- Left (9 o'clock): 2496 -->
+          <text x="862" y="247" text-anchor="end" class="t-mono c-accent" font-size="9.5" font-weight="700">2496</text>
+          <text x="862" y="259" text-anchor="end" class="t-mono c-muted" font-size="7.5">DEC = 1 END</text>
+
+          <!-- Bottom (6 o'clock): 1665 -->
+          <text x="955" y="346" text-anchor="middle" class="t-mono c-accent" font-size="9.2" font-weight="700">1665 <tspan class="c-muted" font-weight="500" font-size="7.8">(BIT 1, ≈ q/2)</tspan></text>
+          <text x="955" y="360" text-anchor="middle" class="t-mono c-accent" font-size="7.8" font-weight="600" letter-spacing="0.4">DECODES TO 1  [833 .. 2496]</text>
+
+          <!-- Boundary Quirk Leader Callout (upper-left of compass, completely clear of dial) -->
+          <g id="boundary-quirk-callout">
+            <polyline points="873,246 849,212 756,212" class="l-warn-thin" stroke-dasharray="3 2" />
+            <text x="756" y="185" class="t-mono c-warn" font-size="7.6" font-weight="700" letter-spacing="0.4">BOUNDARY TRAP</text>
+            <text x="756" y="197" class="t-mono c-ink" font-size="8" font-weight="700">1665 + 832 = 2497</text>
+            <text x="756" y="208" class="t-mono c-warn" font-size="7.6" font-weight="600">→ DEC 0 (832 &lt; q/4)</text>
+          </g>
+
+          <!-- Live Instrument Readout Box (y = 378..434) -->
+          <g id="compass-readout-box">
+            <rect x="754" y="378" width="402" height="54" fill="var(--bg)" class="l-secondary" />
+            <!-- Dividers -->
+            <line x1="864" y1="378" x2="864" y2="432" class="l-guide" />
+            <line x1="1044" y1="378" x2="1044" y2="432" class="l-guide" />
+
+            <!-- Col 1: Residue x -->
+            <text x="766" y="394" class="t-mono c-muted" font-size="7.6" letter-spacing="0.6">RESIDUE x</text>
+            <text id="readout-x" x="766" y="418" class="t-mono c-ink" font-size="16" font-weight="700">1712</text>
+
+            <!-- Col 2: Offset -->
+            <text x="876" y="394" class="t-mono c-muted" font-size="7.6" letter-spacing="0.6">OFFSET FROM CENTER</text>
+            <text id="readout-offset" x="876" y="416" class="t-mono c-ink" font-size="11.5" font-weight="600">+47 from 1665</text>
+
+            <!-- Col 3: Decoded Bit -->
+            <text x="1056" y="394" class="t-mono c-muted" font-size="7.6" letter-spacing="0.6">DECODED BIT</text>
+            <text id="readout-bit" x="1056" y="418" class="t-mono c-accent" font-size="16" font-weight="700">m<tspan dy="3" font-size="10">i</tspan><tspan dy="-3"> = 1</tspan></text>
+          </g>
+        </g>
+
+        <!-- ===============================================================
+             LAYER 5: PLATE C — ILLUSTRATIVE GROWTH RATES & CONCRETE CALLOUTS
+             =============================================================== -->
+        <g id="layer-plate-c">
+          <!-- Plate C Header -->
+          <text x="44" y="479" class="t-mono c-ink" font-size="10.2" font-weight="700" letter-spacing="1">03 · ILLUSTRATIVE GROWTH RATES VS. CONCRETE THICKNESS</text>
+          <text x="1156" y="479" text-anchor="end" class="t-mono c-warn" font-size="8.6" font-weight="700" letter-spacing="0.6">ILLUSTRATIVE GROWTH RATES; CROSSOVER UNKNOWN</text>
+          <line x1="40" y1="487" x2="1160" y2="487" class="l-guide" />
+
+          <!-- LEFT HALF: SCHEMATIC GROWTH-RATE CHART (NO CROSSOVER MARKER, NO PRACTICAL LIMIT LINE) -->
+          <g id="plate-c-graph">
+            <!-- Axes -->
+            <line x1="92" y1="504" x2="92" y2="668" class="l-primary" marker-start="url(#arrow-ink)" />
+            <line x1="92" y1="668" x2="660" y2="668" class="l-primary" />
+
+            <!-- Open/broken right edge on X-axis (emphasizing unknown crossover) -->
+            <path d="M 656 674 L 662 662 M 664 674 L 670 662" class="l-secondary" />
+            <text x="676" y="671" class="t-mono c-muted" font-size="9">···</text>
+
+            <!-- Y-axis rotated labels -->
+            <text x="58" y="586" transform="rotate(-90 58 586)" text-anchor="middle" class="t-mono c-ink" font-size="8.6" font-weight="700" letter-spacing="0.8">LOG ATTACK COST</text>
+            <text x="72" y="586" transform="rotate(-90 72 586)" text-anchor="middle" class="t-mono c-muted" font-size="7.5" letter-spacing="0.6">(ILLUSTRATIVE SCALE)</text>
+
+            <!-- Vertical focal pin at n = 256 (x = 180) -->
+            <line x1="180" y1="502" x2="180" y2="672" class="l-accent-dash" stroke-width="1.25" />
+            <text x="180" y="683" text-anchor="middle" class="t-mono c-accent" font-size="8.4" font-weight="700">n = 256 (FIPS 203 ML-KEM)</text>
+            <text x="180" y="695" text-anchor="middle" class="t-mono c-muted" font-size="7.6">q = 3329 · clears q ≥ 13n = 3328 by +1</text>
+
+            <!-- Open-horizon label on right -->
+            <text x="588" y="683" text-anchor="middle" class="t-mono c-muted" font-size="8" font-weight="600">GROWING DEGREE n →</text>
+            <text x="588" y="695" text-anchor="middle" class="t-mono c-muted" font-size="7.4">(crossover dimension unknown)</text>
+
+            <!-- Curve 1 (Solid Primary Ink): Exponential lattice baseline ~ 2^(c·n) -->
+            <!-- Clearly separated below Curve 2 across the entire plotted span; open right end -->
+            <path id="curve-existing"
+                  d="M 116 646 Q 148 640 180 634 C 316 610 476 588 642 562"
+                  class="l-primary" stroke-width="1.85" />
+            <text x="649" y="565" class="t-mono c-ink" font-size="9">···</text>
+
+            <!-- Curve 2 (Focal Accent Dashed): Fixed-rank quasi-polynomial ~ n^(poly(k)·log n) = 2^(O((log n)^2)) -->
+            <!-- Clearly separated above Curve 1 across the entire plotted span; open right end -->
+            <path id="curve-quasipoly"
+                  d="M 116 544 Q 148 541 180 538 C 316 530 476 523 642 517"
+                  class="l-accent" stroke-width="1.9" stroke-dasharray="7 4" />
+            <text x="649" y="520" class="t-mono c-accent" font-size="9">···</text>
+
+            <!-- Dots at n = 256 for both curves -->
+            <circle cx="180" cy="634" r="3.5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.8" />
+            <circle cx="180" cy="538" r="3.5" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+
+            <!-- Vertical Double-Headed Caliper Gap at n = 256 -->
+            <g id="galactic-gap-caliper">
+              <line x1="180" y1="545" x2="180" y2="627" class="l-warn" marker-start="url(#arrow-warn)" marker-end="url(#arrow-warn)" />
+              <polyline points="184,586 202,586" class="l-warn-thin" />
+              <rect x="202" y="571" width="184" height="30" fill="var(--bg)" class="l-warn-thin" />
+              <rect x="202" y="571" width="6" height="30" fill="url(#hatch-warn)" stroke="var(--warn)" stroke-width="0.7" />
+              <text x="214" y="584" class="t-mono c-warn" font-size="8" font-weight="700">GALACTIC GAP AT n = 256</text>
+              <text x="214" y="596" class="t-mono c-muted" font-size="7.4">Existing attacks remain far cheaper</text>
+            </g>
+
+            <!-- Curve Labels (positioned cleanly with zero intersection) -->
+            <text x="242" y="512" class="t-mono c-accent" font-size="8.4" font-weight="700">
+              Fixed-Rank Quasi-Polynomial: n<tspan dy="-3" font-size="6.4">poly(k)·log n</tspan><tspan dy="3"> = 2</tspan><tspan dy="-3" font-size="6.4">O((log n)²)</tspan><tspan dy="3"></tspan>
+            </text>
+            <line x1="392" y1="517" x2="392" y2="526" class="l-accent-thin" stroke-dasharray="2 2" />
+
+            <text x="412" y="622" class="t-mono c-ink" font-size="8.4" font-weight="700">
+              Exponential Lattice Baseline ~ 2<tspan dy="-3" font-size="6.4">c·n</tspan><tspan dy="3"></tspan>
+            </text>
+            <line x1="486" y1="610" x2="486" y2="588" class="l-guide-dash" />
+          </g>
+
+          <!-- Vertical split rule between Graph and Callout Gauges -->
+          <line x1="696" y1="498" x2="696" y2="698" class="l-guide-dash" />
+
+          <!-- RIGHT HALF: TWO CONCRETE PRIMARY-SOURCE COST CALLOUTS (x: 712..1156, y: 500..692) -->
+          <g id="plate-c-gauges">
+
+            <!-- Callout 1: Paper (§12.5) — Intermediate Object Size -->
+            <g transform="translate(712, 502)">
+              <rect x="0" y="0" width="444" height="86" fill="var(--bg)" class="l-secondary" />
+              <rect x="0" y="0" width="9" height="86" fill="url(#hatch-accent)" stroke="var(--accent)" stroke-width="0.9" />
+              <text x="20" y="19" class="t-mono c-muted" font-size="8" font-weight="700" letter-spacing="0.55">01 · PAPER (§12.5) — INTERMEDIATE OBJECT SIZE</text>
+              <line x1="20" y1="26" x2="430" y2="26" class="l-guide" />
+              <text x="20" y="58" class="t-mono c-accent" font-size="20" font-weight="700">
+                &gt; 2<tspan dy="-7" font-size="12">10,400</tspan><tspan dy="7"></tspan>
+              </text>
+              <line x1="154" y1="34" x2="154" y2="76" class="l-guide" />
+              <text x="168" y="47" class="t-sans c-ink" font-size="10.2" font-weight="600">Intermediate sampling lattice</text>
+              <text x="168" y="61" class="t-sans c-ink" font-size="10.2" font-weight="600">dimension (rank) for ML-KEM-512</text>
+              <text x="168" y="75" class="t-mono c-muted" font-size="7.8">Internal mathematical object size · n = 256, k = 2</text>
+            </g>
+
+            <!-- Callout 2: CIRG (Footnote 2) — Illustrative Operations Budget -->
+            <g transform="translate(712, 602)">
+              <rect x="0" y="0" width="444" height="86" fill="var(--bg)" class="l-secondary" />
+              <rect x="0" y="0" width="9" height="86" fill="url(#hatch-warn)" stroke="var(--warn)" stroke-width="0.9" />
+              <text x="20" y="19" class="t-mono c-muted" font-size="8" font-weight="700" letter-spacing="0.55">02 · CIRG (FOOTNOTE 2) — ILLUSTRATIVE OPERATIONS BUDGET</text>
+              <line x1="20" y1="26" x2="430" y2="26" class="l-guide" />
+              <text x="20" y="58" class="t-mono c-warn" font-size="18.5" font-weight="700">
+                2<tspan dy="-7" font-size="11.5">1,000</tspan><tspan dy="7" font-size="13"> ops</tspan>
+              </text>
+              <line x1="154" y1="34" x2="154" y2="76" class="l-guide" />
+              <text x="168" y="47" class="t-sans c-ink" font-size="10.2" font-weight="600">Falls far short for ML-KEM-512</text>
+              <text x="168" y="61" class="t-sans c-ink" font-size="10.2" font-weight="600">even under attacker-favorable assumptions</text>
+              <text x="168" y="75" class="t-mono c-muted" font-size="7.8">Illustrative scale only; not a measured gate count</text>
+            </g>
+
+          </g>
+        </g>
+
+        <!-- ===============================================================
+             LAYER 6: HEADER & SHEET ANNOTATIONS
+             =============================================================== -->
+        <g id="layer-annotations">
+          <!-- Top-Left Header Title -->
+          <text x="36" y="40" class="t-mono c-muted" font-size="9.2" font-weight="600" letter-spacing="1.1">NIST FIPS 203 (q = 3329, n = 256) · PLATE 01 / MODULE-LWE</text>
+          <text x="36" y="68" class="t-sans c-ink" font-size="21" font-weight="700" letter-spacing="-0.3">ML-KEM vs. QUASI-POLYNOMIAL QUANTUM SCALING</text>
+
+          <!-- Top-Right Technical Spec Block -->
+          <text x="870" y="39" class="t-mono c-muted" font-size="8.6">MODULUS</text>
+          <text x="928" y="39" class="t-mono c-ink" font-size="9.5" font-weight="700">q = 3329 <tspan class="c-muted" font-weight="500">(prime · 13·2⁸ + 1)</tspan></text>
+
+          <text x="870" y="56" class="t-mono c-muted" font-size="8.6">RING</text>
+          <text x="928" y="56" class="t-mono c-ink" font-size="9.5" font-weight="700">
+            R<tspan dy="2.5" font-size="7">q</tspan><tspan dy="-2.5"> = Z</tspan><tspan dy="2.5" font-size="7">q</tspan><tspan dy="-2.5">[X]/(X</tspan><tspan dy="-3.5" font-size="7">256</tspan><tspan dy="3.5"> + 1)</tspan>
+          </text>
+
+          <text x="870" y="73" class="t-mono c-muted" font-size="8.6">SOURCE</text>
+          <text x="928" y="73" class="t-mono c-accent" font-size="9.2" font-weight="600">NIST FIPS 203 · CIRG NOV 2026</text>
+        </g>
+
+        <!-- ===============================================================
+             LAYER 7: FOOTER ARCHITECTURAL TITLE BLOCK
+             =============================================================== -->
+        <g id="layer-title-block">
+          <text x="36" y="746" class="t-thesis c-ink" font-size="14.5" font-weight="600">
+            Asymptotics show where a wall is thin. Parameters show how thick it still is.
+          </text>
+          <text x="1164" y="745" text-anchor="end" class="t-mono c-muted" font-size="8.8" font-weight="500" letter-spacing="0.9">
+            DRAWING REV 05 · NIST FIPS 203 · ML-KEM-512 / 768 / 1024 · EDITABLE VECTOR
+          </text>
+        </g>
+
+      </svg>
+    </div>
+
+    <!-- Subtle interactive hint + non-blocking toast area -->
+    <div class="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-xs mono" style="color: var(--muted);">
+      <span>TIP: Change ML-KEM rank k (Plate 01) and residue x (Plate 02) independently. Both start paused on ML-KEM-768 and x = 1,712.</span>
+      <span id="status-toast" class="transition-opacity duration-300 opacity-0 font-semibold" style="color: var(--accent);"></span>
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       DEDICATED STACKED MOBILE VIEW (< 820px or Mobile 390px Preview)
+       Clean 400px-wide SVG cards with >= 11px legible typography
+       ======================================================================= -->
+  <section id="mobile-view" class="w-full flex-col gap-4 pb-6">
+
+    <!-- Compact Mobile Header -->
+    <div class="studio-panel rounded-xl p-3.5">
+      <div class="mono text-[10px] uppercase tracking-wider" style="color: var(--muted);">NIST FIPS 203 · q = 3329 · n = 256</div>
+      <h1 class="text-base font-bold leading-snug mt-0.5" style="color: var(--ink);">ML-KEM vs. Quasi-Polynomial Quantum Scaling</h1>
+      <p class="text-xs italic mt-1" style="color: var(--muted); font-family: 'Newsreader', Georgia, serif;">
+        Asymptotics show where a wall is thin. Parameters show how thick it still is.
+      </p>
+    </div>
+
+    <!-- MOBILE CARD 01: SCALING AXES (n vs. k) -->
+    <article class="blueprint-stage rounded-xl p-2.5 border" style="border-color: var(--border);">
+      <svg id="mobile-svg-1" viewBox="0 0 400 280" width="100%" style="display: block; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plate 01: Orthogonal Scaling Axes">
+        <defs>
+          <pattern id="m-hatch-accent" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--accent)" stroke-width="0.9" opacity="0.34" />
+          </pattern>
+          <marker id="m-arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.8 L 8.8 5 L 1 8.2 L 2.7 5 Z" fill="var(--ink)" />
+          </marker>
+          <marker id="m-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 1 1.6 L 9 5 L 1 8.4 L 2.8 5 Z" fill="var(--accent)" />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="400" height="280" fill="var(--bg)" />
+        <text x="12" y="20" class="t-mono c-ink" font-size="11.5" font-weight="700">01 · ORTHOGONAL SCALING (n vs. k)</text>
+        <line x1="12" y1="28" x2="388" y2="28" stroke="var(--border)" stroke-width="1" />
+
+        <!-- Axes -->
+        <line x1="56" y1="54" x2="56" y2="232" stroke="var(--ink)" stroke-width="1.5" marker-start="url(#m-arrow-ink)" />
+        <line x1="56" y1="232" x2="380" y2="232" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#m-arrow-ink)" />
+
+        <!-- Y-axis label -->
+        <text x="18" y="144" transform="rotate(-90 18 144)" text-anchor="middle" class="t-mono c-muted" font-size="11" font-weight="600">RANK k (NIST)</text>
+
+        <!-- Fixed n = 256 vertical pin -->
+        <line x1="128" y1="46" x2="128" y2="238" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 3" />
+        <text x="128" y="42" text-anchor="middle" class="t-mono c-accent" font-size="11" font-weight="700">n = 256 (FIXED)</text>
+
+        <!-- Active Theorem C horizontal corridor (moved by JS) -->
+        <g id="m-corridor">
+          <rect id="m-corridor-band" x="172" y="128" width="196" height="32" fill="url(#m-hatch-accent)" opacity="0.55" />
+          <line id="m-corridor-axis" x1="172" y1="144" x2="372" y2="144" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#m-arrow-accent)" />
+        </g>
+
+        <!-- Theorem C label -->
+        <text x="276" y="64" text-anchor="middle" class="t-mono c-accent" font-size="11" font-weight="700">THEOREM C: GROW n → ∞</text>
+        <text x="276" y="79" text-anchor="middle" class="t-mono c-muted" font-size="10.5">(k fixed · quasi-polynomial)</text>
+
+        <!-- ML-KEM-1024 (k=4, y=92) -->
+        <g id="m-kem-1024" class="kem-clickable" data-kem-svg="1024">
+          <text x="48" y="96" text-anchor="end" class="t-mono c-ink m-kem-label" font-size="11" font-weight="700">k=4</text>
+          <rect x="88" y="76" width="80" height="7" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+          <rect x="88" y="85" width="80" height="7" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+          <rect x="88" y="94" width="80" height="7" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+          <rect x="88" y="103" width="80" height="7" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+        </g>
+
+        <!-- ML-KEM-768 (k=3, y=144) -->
+        <g id="m-kem-768" class="kem-clickable" data-kem-svg="768">
+          <text x="48" y="148" text-anchor="end" class="t-mono c-accent m-kem-label" font-size="11" font-weight="700">k=3</text>
+          <rect x="88" y="130" width="80" height="8" class="m-kem-rect" fill="url(#m-hatch-accent)" stroke="var(--accent)" stroke-width="1.4" />
+          <rect x="88" y="140" width="80" height="8" class="m-kem-rect" fill="url(#m-hatch-accent)" stroke="var(--accent)" stroke-width="1.4" />
+          <rect x="88" y="150" width="80" height="8" class="m-kem-rect" fill="url(#m-hatch-accent)" stroke="var(--accent)" stroke-width="1.4" />
+        </g>
+
+        <!-- ML-KEM-512 (k=2, y=194) -->
+        <g id="m-kem-512" class="kem-clickable" data-kem-svg="512">
+          <text x="48" y="198" text-anchor="end" class="t-mono c-ink m-kem-label" font-size="11" font-weight="700">k=2</text>
+          <rect x="88" y="184" width="80" height="8" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+          <rect x="88" y="194" width="80" height="8" class="m-kem-rect" fill="none" stroke="var(--ink)" stroke-width="1.1" />
+        </g>
+
+        <!-- X-axis ticks & active spec readout -->
+        <text x="128" y="250" text-anchor="middle" class="t-mono c-accent" font-size="11.5" font-weight="700">256</text>
+        <text x="216" y="250" text-anchor="middle" class="t-mono c-muted" font-size="11">512</text>
+        <text x="292" y="250" text-anchor="middle" class="t-mono c-muted" font-size="11">1024</text>
+        <text x="362" y="250" text-anchor="middle" class="t-mono c-accent" font-size="11.5" font-weight="700">→ ∞</text>
+        <text id="m-kem-spec" x="200" y="272" text-anchor="middle" class="t-mono c-ink" font-size="11" font-weight="600">ML-KEM-768 · n=256, k=3 · ek 1,184 B · ct 1,088 B</text>
+      </svg>
+
+      <!-- Single-variable controls directly below Plate 01 -->
+      <div class="mt-2 pt-2 border-t flex items-center justify-between gap-1.5" style="border-color: var(--border);">
+        <button type="button" data-kem="512" class="kem-btn studio-btn flex-1 rounded-md py-2 text-center">512 (k=2)</button>
+        <button type="button" data-kem="768" class="kem-btn studio-btn active flex-1 rounded-md py-2 text-center">768 (k=3)</button>
+        <button type="button" data-kem="1024" class="kem-btn studio-btn flex-1 rounded-md py-2 text-center">1024 (k=4)</button>
+      </div>
+    </article>
+
+    <!-- MOBILE CARD 02: MODULAR DECODING COMPASS (mod 3329) -->
+    <article class="blueprint-stage rounded-xl p-2.5 border" style="border-color: var(--border);">
+      <svg id="mobile-svg-2" viewBox="0 0 400 356" width="100%" style="display: block; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plate 02: Modular Decoding Compass">
+        <defs>
+          <pattern id="m2-hatch-accent" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--accent)" stroke-width="0.9" opacity="0.34" />
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="400" height="356" fill="var(--bg)" />
+        <text x="12" y="20" class="t-mono c-ink" font-size="11.5" font-weight="700">02 · 1-BIT DECODING COMPASS (mod 3329)</text>
+        <line x1="12" y1="28" x2="388" y2="28" stroke="var(--border)" stroke-width="1" />
+
+        <!-- Invariance & cancellation strip -->
+        <text x="200" y="45" text-anchor="middle" class="t-mono c-accent" font-size="10.5" font-weight="600">All 3 ML-KEM sets share q = 3329 · [833, 2496] → 1</text>
+        <text x="200" y="60" text-anchor="middle" class="t-mono c-muted" font-size="10.5">v − sᵀu = μ + (eᵀy + e₂ − sᵀe₁)</text>
+
+        <!-- Compass centered at (200, 178), R_outer = 78, R_inner = 52 -->
+        <g id="m-compass-dial" class="compass-interactive">
+          <path d="M 278 178.1 A 78 78 0 0 1 122 178.1 L 148 178.08 A 52 52 0 0 0 252 178.08 Z"
+                fill="url(#m2-hatch-accent)" stroke="var(--accent)" stroke-width="1.2" />
+          <circle cx="200" cy="178" r="78" stroke="var(--ink)" stroke-width="1.6" fill="none" />
+          <circle cx="200" cy="178" r="52" stroke="var(--ink)" stroke-width="1" fill="none" opacity="0.8" />
+
+          <!-- Boundary ticks -->
+          <line x1="114" y1="178" x2="150" y2="178" stroke="var(--warn)" stroke-width="1.8" />
+          <line x1="250" y1="178" x2="286" y2="178" stroke="var(--accent)" stroke-width="1.5" />
+
+          <!-- Offset arc -->
+          <path id="m-compass-offset-arc" d="" fill="none" stroke="var(--accent)" stroke-width="2.4" />
+
+          <!-- Dynamic needle -->
+          <g id="m-needle-group" transform="rotate(185.13 200 178)">
+            <line id="m-needle-tail" x1="200" y1="178" x2="200" y2="192" stroke="var(--accent)" stroke-width="1.5" />
+            <line id="m-needle-shaft" x1="200" y1="178" x2="200" y2="96" stroke="var(--accent)" stroke-width="2.2" />
+            <polygon id="m-needle-tip" points="200,90 205,100 200,104 195,100" fill="var(--accent)" />
+            <circle id="m-needle-pivot" cx="200" cy="178" r="4.5" fill="var(--bg)" stroke="var(--accent)" stroke-width="2" />
+          </g>
+          <circle cx="200" cy="178" r="88" fill="transparent" />
+        </g>
+
+        <!-- Large Cardinal Labels -->
+        <text x="200" y="90" text-anchor="middle" class="t-mono c-ink" font-size="11.5" font-weight="700">0 (BIT 0)</text>
+        <text x="200" y="274" text-anchor="middle" class="t-mono c-accent" font-size="11.5" font-weight="700">1665 (BIT 1)</text>
+        <text x="292" y="182" class="t-mono c-accent" font-size="11.5" font-weight="700">833</text>
+        <text x="108" y="176" text-anchor="end" class="t-mono c-accent" font-size="11.5" font-weight="700">2496</text>
+        <text x="108" y="191" text-anchor="end" class="t-mono c-warn" font-size="10.5" font-weight="700">2497→0!</text>
+
+        <!-- Mobile Live Readout Box -->
+        <rect x="12" y="290" width="376" height="54" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+        <line x1="126" y1="290" x2="126" y2="344" stroke="var(--border)" stroke-width="1" />
+        <line x1="278" y1="290" x2="278" y2="344" stroke="var(--border)" stroke-width="1" />
+        <text x="22" y="307" class="t-mono c-muted" font-size="10">RESIDUE x</text>
+        <text id="m-readout-x" x="22" y="332" class="t-mono c-ink" font-size="17" font-weight="700">1712</text>
+        <text x="136" y="307" class="t-mono c-muted" font-size="10">OFFSET</text>
+        <text id="m-readout-offset" x="136" y="331" class="t-mono c-ink" font-size="13" font-weight="600">+47 from 1665</text>
+        <text x="288" y="307" class="t-mono c-muted" font-size="10">DECODED</text>
+        <text id="m-readout-bit" x="288" y="332" class="t-mono c-accent" font-size="17" font-weight="700">mᵢ = 1</text>
+      </svg>
+
+      <!-- Single-variable controls directly below Plate 02 -->
+      <div class="mt-2 pt-2 border-t flex flex-col gap-2" style="border-color: var(--border);">
+        <div class="flex items-center gap-2">
+          <input id="m-compass-slider" type="range" min="0" max="3328" value="1712" class="plotter-slider flex-1" aria-label="Mobile residue x slider" />
+          <button id="m-btn-motion" type="button" class="studio-btn rounded-md px-2.5 py-1.5">▶ Sweep x</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-preset="1712" class="preset-btn studio-btn active rounded-md py-1.5 text-center">1,712 → 1</button>
+          <button type="button" data-preset="2496" class="preset-btn studio-btn rounded-md py-1.5 text-center">2,496 → 1</button>
+          <button type="button" data-preset="2497" class="preset-btn studio-btn rounded-md py-1.5 text-center">2,497 → 0!</button>
+          <button type="button" data-preset="833" class="preset-btn studio-btn rounded-md py-1.5 text-center">833 → 1</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- MOBILE CARD 03: CONCRETE COST CALLOUTS & ILLUSTRATIVE GROWTH -->
+    <article class="blueprint-stage rounded-xl p-2.5 border" style="border-color: var(--border);">
+      <svg viewBox="0 0 400 244" width="100%" style="display: block; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plate 03: Concrete Cost Callouts">
+        <rect x="0" y="0" width="400" height="244" fill="var(--bg)" />
+        <text x="12" y="20" class="t-mono c-ink" font-size="11.5" font-weight="700">03 · CONCRETE THICKNESS AT n = 256</text>
+        <text x="12" y="36" class="t-mono c-warn" font-size="10.5" font-weight="700">Illustrative growth rates; crossover unknown.</text>
+        <line x1="12" y1="44" x2="388" y2="44" stroke="var(--border)" stroke-width="1" />
+
+        <!-- Callout 1 -->
+        <rect x="12" y="54" width="376" height="78" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+        <rect x="12" y="54" width="7" height="78" fill="var(--accent)" opacity="0.45" />
+        <text x="28" y="72" class="t-mono c-muted" font-size="10.5" font-weight="700">PAPER (§12.5) · INTERMEDIATE LATTICE</text>
+        <text x="28" y="102" class="t-mono c-accent" font-size="20" font-weight="700">&gt; 2<tspan dy="-7" font-size="12">10,400</tspan><tspan dy="7" font-size="13"> dim</tspan></text>
+        <text x="28" y="122" class="t-sans c-ink" font-size="11">Required for ML-KEM-512 sampling step.</text>
+
+        <!-- Callout 2 -->
+        <rect x="12" y="144" width="376" height="84" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+        <rect x="12" y="144" width="7" height="84" fill="var(--warn)" opacity="0.5" />
+        <text x="28" y="162" class="t-mono c-muted" font-size="10.5" font-weight="700">CIRG (FN. 2) · ILLUSTRATIVE BUDGET</text>
+        <text x="28" y="192" class="t-mono c-warn" font-size="19" font-weight="700">2<tspan dy="-7" font-size="12">1,000</tspan><tspan dy="7" font-size="13"> quantum ops</tspan></text>
+        <text x="28" y="212" class="t-sans c-ink" font-size="11">Falls far short for ML-KEM-512 (not a gate count).</text>
+      </svg>
+    </article>
+
+    <!-- Prominent "Open full interactive" bar (tucks themes & exports out of default mobile view) -->
+    <button id="btn-open-full" type="button"
+      class="studio-btn studio-btn-primary rounded-xl py-3 px-4 w-full text-center text-xs tracking-wider uppercase">
+      Open full interactive workbench (Themes &amp; SVG/PNG Export) ↗
+    </button>
+  </section>
+
+  <!-- =======================================================================
+       INTERACTIVE CONTROLLER, MOTION STUDY ENGINE & CLEAN SVG/PNG EXPORTER
+       ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------------------
+         1. THEME TOKEN TABLE (used both for live UI and baked SVG/PNG export)
+         --------------------------------------------------------------------- */
+      const THEMES = {
+        paper: {
+          '--bg': '#FAF9F6',
+          '--ink': '#18181B',
+          '--muted': '#52525B',
+          '--guide': '#A1A1AA',
+          '--accent': '#1D4ED8',
+          '--warn': '#C2410C'
+        },
+        blueprint: {
+          '--bg': '#0C192C',
+          '--ink': '#E2E8F0',
+          '--muted': '#94A3B8',
+          '--guide': '#334155',
+          '--accent': '#38BDF8',
+          '--warn': '#FB923C'
+        },
+        dark: {
+          '--bg': '#0F1115',
+          '--ink': '#F4F4F5',
+          '--muted': '#A1A1AA',
+          '--guide': '#3F3F46',
+          '--accent': '#60A5FA',
+          '--warn': '#F97316'
+        }
+      };
+
+      const KEM_CONFIG = {
+        512:  { k: 2, yCenter: 336, stackH: 23, mY: 194, spec: 'ML-KEM-512 · n=256, k=2 · ek 800 B · ct 768 B' },
+        768:  { k: 3, yCenter: 272, stackH: 37, mY: 144, spec: 'ML-KEM-768 · n=256, k=3 · ek 1,184 B · ct 1,088 B' },
+        1024: { k: 4, yCenter: 202, stackH: 49, mY: 92,  spec: 'ML-KEM-1024 · n=256, k=4 · ek 1,568 B · ct 1,568 B' }
+      };
+
+      const COMPASS_CX = 955;
+      const COMPASS_CY = 250;
+      const COMPASS_R_OUTER = 80;
+      const COMPASS_R_INNER = 55;
+      const MOD_Q = 3329;
+
+      /* ---------------------------------------------------------------------
+         2. APPLICATION STATE (PRIORITY 2: START PAUSED ON ML-KEM-768 & x=1712)
+         --------------------------------------------------------------------- */
+      const state = {
+        theme: 'paper',
+        view: 'auto',
+        kem: 768,
+        xVal: 1712,
+        motionPlaying: false,
+        motionStartTime: null,
+        dashOffset: 0
+      };
+
+      /* ---------------------------------------------------------------------
+         3. DOM REFERENCES
+         --------------------------------------------------------------------- */
+      const svgEl = document.getElementById('plotter-svg');
+      const compassSlider = document.getElementById('compass-slider');
+      const mCompassSlider = document.getElementById('m-compass-slider');
+      const sliderValEl = document.getElementById('slider-val');
+      const statusToast = document.getElementById('status-toast');
+      const btnMotion = document.getElementById('btn-motion');
+      const mBtnMotion = document.getElementById('m-btn-motion');
+      const motionLabel = document.getElementById('motion-label');
+      const motionDot = document.getElementById('motion-dot');
+
+      // Plate A dynamic elements
+      const corridorBand = document.getElementById('corridor-band');
+      const corridorTop = document.getElementById('corridor-top');
+      const corridorBot = document.getElementById('corridor-bot');
+      const corridorAxis = document.getElementById('corridor-axis');
+      const orthoSymbol = document.getElementById('ortho-symbol');
+      const corridorGhosts = document.getElementById('corridor-ghosts');
+      const bannerLeader = document.getElementById('banner-leader');
+      const bannerLeaderDot = document.getElementById('banner-leader-dot');
+
+      // Plate B dynamic elements
+      const compassTicksGroup = document.getElementById('compass-ticks');
+      const compassDial = document.getElementById('compass-dial');
+      const needleGroup = document.getElementById('compass-needle-group');
+      const needleTail = document.getElementById('needle-tail');
+      const needleShaft = document.getElementById('needle-shaft');
+      const needleTip = document.getElementById('needle-tip');
+      const needlePivot = document.getElementById('needle-pivot');
+      const compassOffsetArc = document.getElementById('compass-offset-arc');
+      const readoutX = document.getElementById('readout-x');
+      const readoutOffset = document.getElementById('readout-offset');
+      const readoutBit = document.getElementById('readout-bit');
+
+      // Mobile dynamic elements
+      const mCorridorBand = document.getElementById('m-corridor-band');
+      const mCorridorAxis = document.getElementById('m-corridor-axis');
+      const mKemSpec = document.getElementById('m-kem-spec');
+      const mCompassDial = document.getElementById('m-compass-dial');
+      const mSvg2 = document.getElementById('mobile-svg-2');
+      const mNeedleGroup = document.getElementById('m-needle-group');
+      const mNeedleTail = document.getElementById('m-needle-tail');
+      const mNeedleShaft = document.getElementById('m-needle-shaft');
+      const mNeedleTip = document.getElementById('m-needle-tip');
+      const mNeedlePivot = document.getElementById('m-needle-pivot');
+      const mCompassOffsetArc = document.getElementById('m-compass-offset-arc');
+      const mReadoutX = document.getElementById('m-readout-x');
+      const mReadoutOffset = document.getElementById('m-readout-offset');
+      const mReadoutBit = document.getElementById('m-readout-bit');
+
+      /* ---------------------------------------------------------------------
+         4. BUILD CALIBRATED RADIAL TICKS ON COMPASS (72 TICKS, 12 MAJOR)
+         --------------------------------------------------------------------- */
+      function buildCompassTicks() {
+        const NS = 'http://www.w3.org/2000/svg';
+        const frag = document.createDocumentFragment();
+        const totalTicks = 72;
+
+        for (let i = 0; i < totalTicks; i++) {
+          const deg = (i / totalTicks) * 360;
+          const rad = ((deg - 90) * Math.PI) / 180;
+          const isMajor = i % 6 === 0;
+          const r1 = isMajor ? COMPASS_R_OUTER - 8 : COMPASS_R_OUTER - 4.5;
+          const r2 = COMPASS_R_OUTER;
+
+          const x1 = (COMPASS_CX + r1 * Math.cos(rad)).toFixed(2);
+          const y1 = (COMPASS_CY + r1 * Math.sin(rad)).toFixed(2);
+          const x2 = (COMPASS_CX + r2 * Math.cos(rad)).toFixed(2);
+          const y2 = (COMPASS_CY + r2 * Math.sin(rad)).toFixed(2);
+
+          const line = document.createElementNS(NS, 'line');
+          line.setAttribute('x1', x1);
+          line.setAttribute('y1', y1);
+          line.setAttribute('x2', x2);
+          line.setAttribute('y2', y2);
+          line.setAttribute('stroke', isMajor ? 'var(--ink)' : 'var(--guide)');
+          line.setAttribute('stroke-width', isMajor ? '1.2' : '0.7');
+          line.setAttribute('opacity', isMajor ? '0.9' : '0.6');
+          frag.appendChild(line);
+        }
+        compassTicksGroup.appendChild(frag);
+      }
+
+      /* ---------------------------------------------------------------------
+         5. PLATE A RENDERER: UPDATE ACTIVE ML-KEM RANK & ORTHOGONAL CORRIDOR
+         --------------------------------------------------------------------- */
+      function renderPlateA(kemLevel) {
+        state.kem = kemLevel;
+        const cfg = KEM_CONFIG[kemLevel];
+        const y = cfg.yCenter;
+        const halfBand = Math.max(14, Math.round(cfg.stackH / 2) + 2);
+
+        // Update toolbar ML-KEM buttons
+        document.querySelectorAll('.kem-btn').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.kem) === kemLevel);
+        });
+
+        // Update each ML-KEM stack highlight in SVG
+        [512, 768, 1024].forEach(lvl => {
+          const group = document.getElementById(`kem-group-${lvl}`);
+          const isActive = lvl === kemLevel;
+          const brackets = group.querySelector('.kem-brackets');
+          const title = group.querySelector('.kem-title');
+          const blocks = group.querySelectorAll('.kem-block');
+          const dividerPath = group.querySelector('.kem-stack path');
+
+          brackets.setAttribute('opacity', isActive ? '1' : '0');
+          title.setAttribute('class', `t-mono kem-title ${isActive ? 'c-accent' : 'c-ink'}`);
+
+          blocks.forEach(rect => {
+            rect.setAttribute('fill', isActive ? 'url(#hatch-accent)' : 'none');
+            rect.setAttribute('class', `kem-block ${isActive ? 'l-accent' : 'l-secondary'}`);
+          });
+
+          if (dividerPath) {
+            dividerPath.setAttribute('class', isActive ? 'l-accent-thin' : 'l-guide');
+            dividerPath.setAttribute('opacity', isActive ? '0.45' : '0.55');
+          }
+        });
+
+        // Reposition horizontal Theorem C corridor to active k row
+        corridorBand.setAttribute('y', y - halfBand);
+        corridorBand.setAttribute('height', halfBand * 2);
+        corridorTop.setAttribute('y1', y - halfBand);
+        corridorTop.setAttribute('y2', y - halfBand);
+        corridorBot.setAttribute('y1', y + halfBand);
+        corridorBot.setAttribute('y2', y + halfBand);
+        corridorAxis.setAttribute('y1', y);
+        corridorAxis.setAttribute('y2', y);
+        orthoSymbol.setAttribute('transform', `translate(292, ${y})`);
+
+        // Connect top Theorem C banner cleanly to top edge of active corridor
+        const leaderEndY = y - halfBand - 2;
+        bannerLeader.setAttribute('y2', leaderEndY);
+        bannerLeaderDot.setAttribute('cy', leaderEndY);
+
+        // Draw ghosted widening polynomial stacks at n = 512, 1024, 2048 (same k, wider blocks!)
+        const NS = 'http://www.w3.org/2000/svg';
+        corridorGhosts.innerHTML = '';
+        const ghostSpecs = [
+          { cx: 364, w: 46, op: 0.55 },
+          { cx: 464, w: 62, op: 0.42 },
+          { cx: 564, w: 78, op: 0.30 }
+        ];
+        const blockH = 7;
+        const gap = 2.5;
+        const totalH = cfg.k * blockH + (cfg.k - 1) * gap;
+        const startY = y - totalH / 2;
+
+        ghostSpecs.forEach(spec => {
+          for (let i = 0; i < cfg.k; i++) {
+            const rect = document.createElementNS(NS, 'rect');
+            rect.setAttribute('x', (spec.cx - spec.w / 2).toFixed(1));
+            rect.setAttribute('y', (startY + i * (blockH + gap)).toFixed(1));
+            rect.setAttribute('width', spec.w);
+            rect.setAttribute('height', blockH);
+            rect.setAttribute('fill', 'none');
+            rect.setAttribute('stroke', 'var(--accent)');
+            rect.setAttribute('stroke-width', '0.9');
+            rect.setAttribute('stroke-dasharray', '3 2');
+            rect.setAttribute('opacity', spec.op);
+            corridorGhosts.appendChild(rect);
+          }
+        });
+
+        // Sync Mobile Plate 01
+        [512, 768, 1024].forEach(lvl => {
+          const mg = document.getElementById(`m-kem-${lvl}`);
+          if (!mg) return;
+          const isActive = lvl === kemLevel;
+          const lbl = mg.querySelector('.m-kem-label');
+          if (lbl) lbl.setAttribute('class', `t-mono m-kem-label ${isActive ? 'c-accent' : 'c-ink'}`);
+          mg.querySelectorAll('.m-kem-rect').forEach(r => {
+            r.setAttribute('fill', isActive ? 'url(#m-hatch-accent)' : 'none');
+            r.setAttribute('stroke', isActive ? 'var(--accent)' : 'var(--ink)');
+            r.setAttribute('stroke-width', isActive ? '1.4' : '1.1');
+          });
+        });
+        if (mCorridorBand && mCorridorAxis) {
+          mCorridorBand.setAttribute('y', cfg.mY - 16);
+          mCorridorAxis.setAttribute('y1', cfg.mY);
+          mCorridorAxis.setAttribute('y2', cfg.mY);
+        }
+        if (mKemSpec) mKemSpec.textContent = cfg.spec;
+      }
+
+      /* ---------------------------------------------------------------------
+         6. PLATE B RENDERER: FIPS 203 EQ. 4.7 DECODING COMPASS
+         --------------------------------------------------------------------- */
+      function decodeFIPS203(x) {
+        // Exact FIPS 203 Eq. 4.7: round(2*x / 3329) mod 2
+        return Math.round((2 * x) / MOD_Q) % 2;
+      }
+
+      function describeArc(cx, cy, r, startAngleDeg, endAngleDeg) {
+        // Angles in degrees where 0° is 12 o'clock, increasing clockwise
+        let diff = endAngleDeg - startAngleDeg;
+        if (Math.abs(diff) < 0.2) return '';
+        const sweep = diff >= 0 ? 1 : 0;
+        const largeArc = Math.abs(diff) > 180 ? 1 : 0;
+
+        const startRad = ((startAngleDeg - 90) * Math.PI) / 180;
+        const endRad = ((endAngleDeg - 90) * Math.PI) / 180;
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} ${sweep} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+      }
+
+      function renderPlateB(rawX) {
+        const x = ((Math.round(rawX) % MOD_Q) + MOD_Q) % MOD_Q;
+        state.xVal = x;
+
+        // Sync UI sliders & preset active states
+        compassSlider.value = x;
+        if (mCompassSlider) mCompassSlider.value = x;
+        sliderValEl.textContent = x;
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const isMatch = Number(btn.dataset.preset) === x;
+          btn.classList.remove('active', 'warn-active');
+          if (isMatch) {
+            btn.classList.add(x === 2497 ? 'warn-active' : 'active');
+          }
+        });
+
+        // Compute angle (0 at 12 o'clock, clockwise)
+        const angleDeg = (x / MOD_Q) * 360;
+        const bit = decodeFIPS203(x);
+        const isBoundaryEdge = x === 2497 || x === 2496 || x === 832 || x === 833;
+
+        // Offset text relative to natural center (show 2497 relative to 1665 to highlight the +832 quirk!)
+        let offsetText = '';
+        let anchorDeg = 0;
+        if (x >= 833 && x <= 2497) {
+          const delta = x - 1665;
+          const sign = delta >= 0 ? '+' : '';
+          offsetText = `${sign}${delta} from 1665`;
+          anchorDeg = (1665 / MOD_Q) * 360;
+        } else {
+          const delta = x <= 832 ? x : x - MOD_Q;
+          const sign = delta >= 0 ? '+' : '';
+          offsetText = `${sign}${delta} from 0`;
+          anchorDeg = x <= 832 ? 0 : 360;
+        }
+
+        // Color logic: focal accent for bit=1, warning accent for strict flip 2497, primary ink for bit=0
+        const activeColor = x === 2497 ? 'var(--warn)' : bit === 1 ? 'var(--accent)' : 'var(--ink)';
+        const bitClass = x === 2497 ? 't-mono c-warn' : bit === 1 ? 't-mono c-accent' : 't-mono c-ink';
+
+        needleGroup.setAttribute('transform', `rotate(${angleDeg.toFixed(2)} ${COMPASS_CX} ${COMPASS_CY})`);
+        needleTail.setAttribute('stroke', activeColor);
+        needleShaft.setAttribute('stroke', activeColor);
+        needleTip.setAttribute('fill', activeColor);
+        needlePivot.setAttribute('stroke', activeColor);
+
+        // Offset arc along inner ring (r = 58)
+        compassOffsetArc.setAttribute('stroke', activeColor);
+        compassOffsetArc.setAttribute('d', describeArc(COMPASS_CX, COMPASS_CY, COMPASS_R_INNER, anchorDeg, angleDeg));
+
+        // Update live readout panel
+        readoutX.textContent = String(x);
+        readoutOffset.textContent = offsetText;
+        readoutOffset.setAttribute('class', x === 2497 ? 't-mono c-warn' : 't-mono c-ink');
+        readoutBit.setAttribute('class', bitClass);
+        readoutBit.innerHTML = `m<tspan dy="3" font-size="10">i</tspan><tspan dy="-3"> = ${bit}</tspan>`;
+
+        // Emphasize boundary callout subtly when near 2497
+        const quirkEl = document.getElementById('boundary-quirk-callout');
+        quirkEl.setAttribute('opacity', isBoundaryEdge ? '1' : '0.88');
+
+        // Sync Mobile Plate 02 compass & readout
+        if (mNeedleGroup) {
+          mNeedleGroup.setAttribute('transform', `rotate(${angleDeg.toFixed(2)} 200 178)`);
+          mNeedleTail.setAttribute('stroke', activeColor);
+          mNeedleShaft.setAttribute('stroke', activeColor);
+          mNeedleTip.setAttribute('fill', activeColor);
+          mNeedlePivot.setAttribute('stroke', activeColor);
+          mCompassOffsetArc.setAttribute('stroke', activeColor);
+          mCompassOffsetArc.setAttribute('d', describeArc(200, 178, 52, anchorDeg, angleDeg));
+          mReadoutX.textContent = String(x);
+          mReadoutOffset.textContent = offsetText;
+          mReadoutOffset.setAttribute('class', x === 2497 ? 't-mono c-warn' : 't-mono c-ink');
+          mReadoutBit.setAttribute('class', bitClass);
+          mReadoutBit.textContent = `mᵢ = ${bit}`;
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         7. DIRECT POINTER DRAGGING ON COMPASS DIAL (MOUSE & TOUCH)
+         --------------------------------------------------------------------- */
+      let draggingCompass = false;
+
+      function updateCompassFromPointer(clientX, clientY) {
+        const pt = svgEl.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        const dx = svgPt.x - COMPASS_CX;
+        const dy = svgPt.y - COMPASS_CY;
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        const x = Math.round((deg / 360) * MOD_Q) % MOD_Q;
+        pauseMotion();
+        renderPlateB(x);
+      }
+
+      compassDial.addEventListener('pointerdown', (e) => {
+        draggingCompass = true;
+        compassDial.setPointerCapture(e.pointerId);
+        updateCompassFromPointer(e.clientX, e.clientY);
+      });
+
+      compassDial.addEventListener('pointermove', (e) => {
+        if (!draggingCompass) return;
+        updateCompassFromPointer(e.clientX, e.clientY);
+      });
+
+      compassDial.addEventListener('pointerup', (e) => {
+        draggingCompass = false;
+        if (compassDial.hasPointerCapture(e.pointerId)) {
+          compassDial.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      // Mobile compass direct drag
+      let draggingMobileCompass = false;
+      function updateMobileCompassFromPointer(clientX, clientY) {
+        const pt = mSvg2.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = mSvg2.getScreenCTM();
+        if (!ctm) return;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        let deg = (Math.atan2(svgPt.y - 178, svgPt.x - 200) * 180) / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        pauseMotion();
+        renderPlateB(Math.round((deg / 360) * MOD_Q) % MOD_Q);
+      }
+      if (mCompassDial) {
+        mCompassDial.addEventListener('pointerdown', (e) => {
+          draggingMobileCompass = true;
+          mCompassDial.setPointerCapture(e.pointerId);
+          updateMobileCompassFromPointer(e.clientX, e.clientY);
+        });
+        mCompassDial.addEventListener('pointermove', (e) => {
+          if (!draggingMobileCompass) return;
+          updateMobileCompassFromPointer(e.clientX, e.clientY);
+        });
+        mCompassDial.addEventListener('pointerup', (e) => {
+          draggingMobileCompass = false;
+          if (mCompassDial.hasPointerCapture(e.pointerId)) {
+            mCompassDial.releasePointerCapture(e.pointerId);
+          }
+        });
+      }
+
+      /* ---------------------------------------------------------------------
+         8. OPT-IN RESIDUE SWEEP ANIMATION LOOP (DECOUPLED FROM ML-KEM RANK k)
+         --------------------------------------------------------------------- */
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      // 12-second smooth keyframe timeline for decoding needle
+      // Visits 1712 (dwell) -> sweeps to 2496 -> ticks across boundary to 2497 (dwell) -> sweeps smoothly back to 1712
+      function sampleMotionResidue(cycleSec) {
+        if (cycleSec < 3.0) {
+          // Gentle breathing around 1712 (+47)
+          return 1712 + Math.sin((cycleSec / 3.0) * Math.PI * 2) * 18;
+        }
+        if (cycleSec < 5.5) {
+          // Sweep from 1712 -> 2496
+          const p = easeInOutCubic((cycleSec - 3.0) / 2.5);
+          return 1712 + (2496 - 1712) * p;
+        }
+        if (cycleSec < 6.4) {
+          // Pause right on 2496 (DEC = 1 edge)
+          return 2496;
+        }
+        if (cycleSec < 8.4) {
+          // Step across strict boundary to 2497 (DEC = 0 flip!)
+          return 2497;
+        }
+        if (cycleSec < 11.2) {
+          // Sweep back 2497 -> 1712
+          const p = easeInOutCubic((cycleSec - 8.4) / 2.8);
+          return 2497 + (1712 - 2497) * p;
+        }
+        return 1712;
+      }
+
+      function animate(timestamp) {
+        if (state.motionPlaying) {
+          if (state.motionStartTime === null) state.motionStartTime = timestamp;
+          const elapsedSec = (timestamp - state.motionStartTime) / 1000;
+          const cycleSec = elapsedSec % 12;
+
+          // PRIORITY 2: Keep ML-KEM parameter set k FIXED; sweep ONLY residue x
+          const x = Math.round(sampleMotionResidue(cycleSec));
+          if (x !== state.xVal) {
+            renderPlateB(x);
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+
+      function setMotionPlaying(playing) {
+        state.motionPlaying = playing;
+        if (playing) {
+          state.motionStartTime = null;
+          btnMotion.classList.add('active');
+          motionLabel.textContent = 'PAUSE RESIDUE SWEEP';
+          motionDot.classList.add('pulse-dot');
+          motionDot.style.opacity = '1';
+          if (mBtnMotion) {
+            mBtnMotion.classList.add('active');
+            mBtnMotion.textContent = '❚❚ Pause';
+          }
+        } else {
+          btnMotion.classList.remove('active');
+          motionLabel.textContent = 'PLAY RESIDUE SWEEP';
+          motionDot.classList.remove('pulse-dot');
+          motionDot.style.opacity = '0.4';
+          if (mBtnMotion) {
+            mBtnMotion.classList.remove('active');
+            mBtnMotion.textContent = '▶ Sweep x';
+          }
+        }
+      }
+
+      function pauseMotion() {
+        if (state.motionPlaying) setMotionPlaying(false);
+      }
+
+      /* ---------------------------------------------------------------------
+         9. THEME & VIEW SWITCHERS
+         --------------------------------------------------------------------- */
+      function setTheme(themeKey) {
+        if (!THEMES[themeKey]) return;
+        state.theme = themeKey;
+        document.body.setAttribute('data-theme', themeKey);
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.themeBtn === themeKey);
+        });
+      }
+
+      function setViewMode(mode) {
+        state.view = mode;
+        document.body.setAttribute('data-view', mode);
+        document.querySelectorAll('.view-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.viewBtn === mode);
+        });
+      }
+
+      /* ---------------------------------------------------------------------
+         10. CLEAN EXPORT ENGINE (EDITABLE SVG + 2x RETINA PNG)
+         --------------------------------------------------------------------- */
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        statusToast.style.opacity = '1';
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          statusToast.style.opacity = '0';
+        }, 2800);
+      }
+
+      function buildStandaloneSVGString() {
+        const clone = svgEl.cloneNode(true);
+        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clone.setAttribute('width', '1200');
+        clone.setAttribute('height', '780');
+
+        // Serialize and bake every CSS variable var(--token) into explicit theme hex values
+        let raw = new XMLSerializer().serializeToString(clone);
+        const palette = THEMES[state.theme];
+        Object.keys(palette).forEach(token => {
+          const escaped = token.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+          const regex = new RegExp(`var\\(${escaped}\\)`, 'g');
+          raw = raw.replace(regex, palette[token]);
+        });
+
+        return '<?xml version="1.0" encoding="UTF-8"?>\n' + raw;
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function exportEditableSVG() {
+        try {
+          const svgString = buildStandaloneSVGString();
+          const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const filename = `ml-kem-plotter-blueprint-${state.theme}-k${KEM_CONFIG[state.kem].k}.svg`;
+          triggerDownload(url, filename);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(`Exported ${filename}`);
+        } catch (err) {
+          showToast('SVG export failed — please retry.');
+          console.error(err);
+        }
+      }
+
+      function exportRetinaPNG() {
+        try {
+          const svgString = buildStandaloneSVGString();
+          const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+
+          img.onload = function () {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2400;  // 2x retina width
+            canvas.height = 1560; // 2x retina height
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = THEMES[state.theme]['--bg'];
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+
+            canvas.toBlob((pngBlob) => {
+              if (!pngBlob) {
+                showToast('PNG export failed.');
+                return;
+              }
+              const pngUrl = URL.createObjectURL(pngBlob);
+              const filename = `ml-kem-plotter-blueprint-${state.theme}-2x.png`;
+              triggerDownload(pngUrl, filename);
+              setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+              showToast(`Exported 2400×1560 PNG (${filename})`);
+            }, 'image/png');
+          };
+
+          img.onerror = function () {
+            URL.revokeObjectURL(url);
+            showToast('Could not rasterize SVG to PNG.');
+          };
+
+          img.src = url;
+        } catch (err) {
+          showToast('PNG export failed — please retry.');
+          console.error(err);
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         11. WIRE UP EVENTS & INITIALIZE
+         --------------------------------------------------------------------- */
+      btnMotion.addEventListener('click', () => setMotionPlaying(!state.motionPlaying));
+      if (mBtnMotion) mBtnMotion.addEventListener('click', () => setMotionPlaying(!state.motionPlaying));
+
+      // ML-KEM buttons (toolbar + mobile + direct clicks on Plate A stacks)
+      // Note: changing k does NOT touch residue x
+      document.querySelectorAll('.kem-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          renderPlateA(Number(btn.dataset.kem));
+        });
+      });
+
+      document.querySelectorAll('[data-kem-svg]').forEach(el => {
+        el.addEventListener('click', () => {
+          renderPlateA(Number(el.getAttribute('data-kem-svg')));
+        });
+      });
+
+      // Compass scrubbers & quick presets
+      compassSlider.addEventListener('input', (e) => {
+        pauseMotion();
+        renderPlateB(Number(e.target.value));
+      });
+      if (mCompassSlider) {
+        mCompassSlider.addEventListener('input', (e) => {
+          pauseMotion();
+          renderPlateB(Number(e.target.value));
+        });
+      }
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pauseMotion();
+          renderPlateB(Number(btn.dataset.preset));
+        });
+      });
+
+      // Theme & View preview buttons
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTheme(btn.dataset.themeBtn));
+      });
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => setViewMode(btn.dataset.viewBtn));
+      });
+      const params = new URLSearchParams(window.location.search);
+      const isEmbedded = window.self !== window.top || params.get('embed') === '1';
+      const embedId = params.get('embedId') || '';
+
+      function standaloneUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('embed');
+        url.searchParams.delete('embedId');
+        return url.toString();
+      }
+
+      function notifyParentHeight() {
+        if (!isEmbedded || window.parent === window) return;
+        const bodyStyle = window.getComputedStyle(document.body);
+        const padTop = parseFloat(bodyStyle.paddingTop) || 0;
+        const padBottom = parseFloat(bodyStyle.paddingBottom) || 0;
+        let contentHeight = 0;
+        Array.from(document.body.children).forEach(el => {
+          const style = window.getComputedStyle(el);
+          if (style.display === 'none' || el.tagName === 'SCRIPT') return;
+          const rect = el.getBoundingClientRect();
+          const mt = parseFloat(style.marginTop) || 0;
+          const mb = parseFloat(style.marginBottom) || 0;
+          contentHeight += rect.height + mt + mb;
+        });
+        const height = Math.ceil(contentHeight + padTop + padBottom + 2);
+        const targetOrigin = window.location.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : '*';
+        window.parent.postMessage({
+          type: 'interactive-embed:resize',
+          embedId: embedId,
+          height: height
+        }, targetOrigin);
+      }
+
+      if (isEmbedded) {
+        document.body.setAttribute('data-embed', 'true');
+      }
+
+      const btnOpenFull = document.getElementById('btn-open-full');
+      if (btnOpenFull) {
+        btnOpenFull.addEventListener('click', () => {
+          if (isEmbedded) {
+            window.open(standaloneUrl(), '_blank', 'noopener');
+            return;
+          }
+          setViewMode('desktop');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      // Export buttons
+      document.getElementById('btn-export-svg').addEventListener('click', exportEditableSVG);
+      document.getElementById('btn-export-png').addEventListener('click', exportRetinaPNG);
+
+      // Initial render (Starts PAUSED on ML-KEM-768 and x = 1,712)
+      buildCompassTicks();
+      setTheme('paper');
+      setViewMode('auto');
+      setMotionPlaying(false);
+      renderPlateA(768);
+      renderPlateB(1712);
+      requestAnimationFrame(animate);
+
+      if (isEmbedded) {
+        const scheduleResize = () => requestAnimationFrame(notifyParentHeight);
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(scheduleResize);
+          ro.observe(document.body);
+          ['desktop-toolbar', 'desktop-view', 'mobile-view'].forEach(id => {
+            const node = document.getElementById(id);
+            if (node) ro.observe(node);
+          });
+        }
+        if (typeof MutationObserver !== 'undefined') {
+          new MutationObserver(scheduleResize).observe(document.body, {
+            attributes: true,
+            attributeFilter: ['data-view', 'data-theme']
+          });
+        }
+        window.addEventListener('message', (event) => {
+          if (event.data && event.data.type === 'interactive-embed:request-height') {
+            scheduleResize();
+          }
+        });
+        window.addEventListener('resize', scheduleResize);
+        window.addEventListener('load', scheduleResize);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(scheduleResize);
+        }
+        scheduleResize();
+      }
+    })();
+  </script>
+</body>
+</html>
